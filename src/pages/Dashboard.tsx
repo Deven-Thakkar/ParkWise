@@ -16,15 +16,17 @@ import {
   Plus,
   LogOut
 } from "lucide-react";
-import { mockBookings, mockVehicles, getTierByPoints, type MockBooking } from "@/data/mockData";
+import { getTierByPoints } from "@/data/mockData";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const { profile, signOut, isAuthenticated, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [loyaltyPoints] = useState(1250); // Mock points
-  const [activeBookings, setActiveBookings] = useState<MockBooking[]>([]);
+  const [loyaltyPoints, setLoyaltyPoints] = useState(0);
+  const [activeBookings, setActiveBookings] = useState<any[]>([]);
+  const [vehicleCount, setVehicleCount] = useState(0);
 
   useEffect(() => {
     if (!isAuthenticated && !authLoading) {
@@ -32,14 +34,52 @@ export default function Dashboard() {
       return;
     }
     
-    // Simulate data loading
-    if (isAuthenticated) {
-      setTimeout(() => {
-        setActiveBookings([]); // Fetch from Supabase in the future
-        setLoading(false);
-      }, 600);
+    if (isAuthenticated && profile) {
+      fetchDashboardData();
     }
-  }, [isAuthenticated, authLoading, navigate]);
+  }, [isAuthenticated, authLoading, navigate, profile]);
+
+  const fetchDashboardData = async () => {
+    try {
+      // Fetch active bookings
+      const { data: bookingsData, error: bookingsError } = await supabase
+        .from("bookings")
+        .select(`
+          *,
+          vehicles(vehicle_number, vehicle_model, vehicle_type),
+          parking_slots(slot_number)
+        `)
+        .in('status', ['pending', 'active'])
+        .order('booking_start', { ascending: false });
+
+      if (bookingsError) throw bookingsError;
+      setActiveBookings(bookingsData || []);
+
+      // Fetch loyalty points
+      const { data: pointsData, error: pointsError } = await supabase
+        .from("loyalty_points")
+        .select("points")
+        .eq("user_id", profile?.id)
+        .single();
+
+      if (pointsError && pointsError.code !== 'PGRST116') throw pointsError;
+      setLoyaltyPoints(pointsData?.points || 0);
+
+      // Fetch vehicle count
+      const { count, error: vehicleError } = await supabase
+        .from("vehicles")
+        .select("*", { count: 'exact', head: true });
+
+      if (vehicleError) throw vehicleError;
+      setVehicleCount(count || 0);
+
+    } catch (error) {
+      console.error("Error fetching dashboard data:", error);
+      toast.error("Failed to load dashboard data");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleLogout = async () => {
     await signOut();
@@ -48,7 +88,6 @@ export default function Dashboard() {
   };
 
   const tier = getTierByPoints(loyaltyPoints);
-  const userVehicles: any[] = []; // Fetch from Supabase in the future
 
   if (loading) {
     return (
@@ -174,11 +213,11 @@ export default function Dashboard() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Vehicles</span>
-                <span className="text-2xl font-bold">{userVehicles.length}</span>
+                <span className="text-2xl font-bold">{vehicleCount}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Total Bookings</span>
-                <span className="text-2xl font-bold">0</span>
+                <span className="text-2xl font-bold">{activeBookings.length}</span>
               </div>
             </CardContent>
           </Card>
@@ -212,44 +251,45 @@ export default function Dashboard() {
               </div>
             ) : (
               <div className="space-y-4">
-                {activeBookings.map((booking: any) => {
-                  const vehicle = { vehicle_number: booking.vehicle_id, vehicle_model: "Vehicle" };
-                  
-                  return (
-                    <Card 
-                      key={booking.id} 
-                      className="border-primary/20 hover:border-primary/40 transition-all cursor-pointer"
-                      onClick={() => navigate("/booking-history")}
-                      tabIndex={0}
-                      role="button"
-                      onKeyPress={(e) => e.key === 'Enter' && navigate("/booking-history")}
-                    >
-                      <CardContent className="p-6">
-                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                          <div className="flex-1 space-y-2">
-                            <div className="flex items-center gap-2">
-                              <Car className="h-5 w-5 text-primary" />
-                              <span className="font-semibold text-lg">{vehicle?.vehicle_number}</span>
-                              <span className="text-muted-foreground">•</span>
-                              <span className="text-muted-foreground">{vehicle?.vehicle_model}</span>
-                            </div>
-                            <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                              <span className="flex items-center gap-1">
-                                <Clock className="h-4 w-4" />
-                                {new Date(booking.booking_start).toLocaleString()}
-                              </span>
-                              <span>→</span>
-                              <span>{new Date(booking.booking_end).toLocaleString()}</span>
-                            </div>
+                {activeBookings.map((booking: any) => (
+                  <Card 
+                    key={booking.id} 
+                    className="border-primary/20 hover:border-primary/40 transition-all cursor-pointer"
+                    onClick={() => navigate("/booking-history")}
+                    tabIndex={0}
+                    role="button"
+                    onKeyPress={(e) => e.key === 'Enter' && navigate("/booking-history")}
+                  >
+                    <CardContent className="p-6">
+                      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                        <div className="flex-1 space-y-2">
+                          <div className="flex items-center gap-2">
+                            <Car className="h-5 w-5 text-primary" />
+                            <span className="font-semibold text-lg">{booking.vehicles?.vehicle_number}</span>
+                            <span className="text-muted-foreground">•</span>
+                            <span className="text-muted-foreground">{booking.vehicles?.vehicle_model || booking.vehicles?.vehicle_type}</span>
                           </div>
-                          <Button variant="outline" size="sm">
-                            View Details
-                          </Button>
+                          <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-4 w-4" />
+                              {new Date(booking.booking_start).toLocaleString()}
+                            </span>
+                            <span>→</span>
+                            <span>{new Date(booking.booking_end).toLocaleString()}</span>
+                          </div>
+                          {booking.parking_slots?.slot_number && (
+                            <div className="text-sm text-muted-foreground">
+                              Slot: {booking.parking_slots.slot_number}
+                            </div>
+                          )}
                         </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
+                        <Button variant="outline" size="sm">
+                          View Details
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
               </div>
             )}
           </CardContent>
