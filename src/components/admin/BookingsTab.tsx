@@ -1,0 +1,156 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { Calendar } from "lucide-react";
+
+interface Booking {
+  id: string;
+  booking_start: string;
+  booking_end: string;
+  status: string;
+  total_hours: number;
+  profiles?: { full_name: string };
+  vehicles?: { vehicle_number: string; vehicle_type: string };
+  parking_slots?: { slot_number: string };
+}
+
+export default function BookingsTab() {
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchBookings();
+  }, []);
+
+  const fetchBookings = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("bookings")
+        .select(`
+          *,
+          profiles(full_name),
+          vehicles(vehicle_number, vehicle_type),
+          parking_slots(slot_number)
+        `)
+        .order("booking_start", { ascending: false });
+
+      if (error) throw error;
+      setBookings(data || []);
+    } catch (error) {
+      console.error("Error fetching bookings:", error);
+      toast.error("Failed to load bookings");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateBookingStatus = async (bookingId: string, newStatus: string) => {
+    try {
+      const { error } = await supabase
+        .from("bookings")
+        .update({ status: newStatus })
+        .eq("id", bookingId);
+
+      if (error) throw error;
+      toast.success("Booking status updated");
+      fetchBookings();
+    } catch (error) {
+      console.error("Error updating booking:", error);
+      toast.error("Failed to update booking");
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "pending": return "bg-yellow-500/10 text-yellow-500";
+      case "active": return "bg-green-500/10 text-green-500";
+      case "completed": return "bg-blue-500/10 text-blue-500";
+      case "cancelled": return "bg-red-500/10 text-red-500";
+      default: return "bg-gray-500/10 text-gray-500";
+    }
+  };
+
+  if (loading) {
+    return <div className="text-center py-8 text-muted-foreground">Loading bookings...</div>;
+  }
+
+  if (bookings.length === 0) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center justify-center py-12">
+          <Calendar className="h-12 w-12 text-muted-foreground mb-4" />
+          <p className="text-muted-foreground">No bookings found</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Bookings Management</CardTitle>
+        <CardDescription>View and manage all parking bookings</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Customer</TableHead>
+              <TableHead>Vehicle</TableHead>
+              <TableHead>Slot</TableHead>
+              <TableHead>Start Time</TableHead>
+              <TableHead>End Time</TableHead>
+              <TableHead>Duration</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {bookings.map((booking) => (
+              <TableRow key={booking.id}>
+                <TableCell className="font-medium">{booking.profiles?.full_name}</TableCell>
+                <TableCell>
+                  <div>
+                    <div>{booking.vehicles?.vehicle_number}</div>
+                    <div className="text-sm text-muted-foreground">{booking.vehicles?.vehicle_type}</div>
+                  </div>
+                </TableCell>
+                <TableCell>{booking.parking_slots?.slot_number}</TableCell>
+                <TableCell className="text-sm">
+                  {new Date(booking.booking_start).toLocaleString()}
+                </TableCell>
+                <TableCell className="text-sm">
+                  {new Date(booking.booking_end).toLocaleString()}
+                </TableCell>
+                <TableCell>{booking.total_hours?.toFixed(1)} hrs</TableCell>
+                <TableCell>
+                  <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
+                </TableCell>
+                <TableCell>
+                  <Select
+                    value={booking.status}
+                    onValueChange={(value) => updateBookingStatus(booking.id, value)}
+                  >
+                    <SelectTrigger className="w-[120px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pending">Pending</SelectItem>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="completed">Completed</SelectItem>
+                      <SelectItem value="cancelled">Cancelled</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
