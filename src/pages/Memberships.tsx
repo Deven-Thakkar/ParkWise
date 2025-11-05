@@ -88,6 +88,29 @@ export default function Memberships() {
       const plan = plans.find(p => p.id === planId);
       if (!plan) throw new Error("Plan not found");
 
+      // Check for existing active membership
+      if (activeMembership) {
+        const currentPlan = activeMembership.membership_plans;
+        
+        // Cannot subscribe to same plan
+        if (activeMembership.plan_id === planId) {
+          toast.error("You already have this membership plan!");
+          return;
+        }
+
+        // Cannot downgrade - check by price
+        if (plan.price_monthly < currentPlan.price_monthly) {
+          toast.error("You cannot downgrade to a lower tier membership!");
+          return;
+        }
+
+        // Deactivate old membership
+        await supabase
+          .from("user_memberships")
+          .update({ status: "inactive" })
+          .eq("id", activeMembership.id);
+      }
+
       const startDate = new Date();
       const endDate = new Date();
       if (isYearly) {
@@ -107,7 +130,11 @@ export default function Memberships() {
       if (error) throw error;
 
       toast.success("Successfully subscribed to membership plan!");
-      fetchUserMembership(user.id);
+      
+      // Redirect to dashboard after short delay
+      setTimeout(() => {
+        navigate("/dashboard");
+      }, 1500);
     } catch (error: any) {
       console.error("Error subscribing:", error);
       toast.error(error.message || "Failed to subscribe");
@@ -244,17 +271,31 @@ export default function Memberships() {
                     <Button
                       className="w-full"
                       onClick={() => subscribeToPlan(plan.id, false)}
-                      disabled={activeMembership?.plan_id === plan.id}
+                      disabled={
+                        activeMembership?.plan_id === plan.id || 
+                        (activeMembership && plan.price_monthly < activeMembership.membership_plans.price_monthly)
+                      }
                     >
-                      {activeMembership?.plan_id === plan.id ? "Current Plan" : "Subscribe Monthly"}
+                      {activeMembership?.plan_id === plan.id 
+                        ? "Current Plan" 
+                        : (activeMembership && plan.price_monthly < activeMembership.membership_plans.price_monthly)
+                          ? "Cannot Downgrade"
+                          : "Subscribe Monthly"}
                     </Button>
                     <Button
                       variant="outline"
                       className="w-full"
                       onClick={() => subscribeToPlan(plan.id, true)}
-                      disabled={activeMembership?.plan_id === plan.id}
+                      disabled={
+                        activeMembership?.plan_id === plan.id || 
+                        (activeMembership && plan.price_monthly < activeMembership.membership_plans.price_monthly)
+                      }
                     >
-                      {activeMembership?.plan_id === plan.id ? "Current Plan" : "Subscribe Yearly"}
+                      {activeMembership?.plan_id === plan.id 
+                        ? "Current Plan" 
+                        : (activeMembership && plan.price_monthly < activeMembership.membership_plans.price_monthly)
+                          ? "Cannot Downgrade"
+                          : "Subscribe Yearly"}
                     </Button>
                   </div>
                 </CardContent>

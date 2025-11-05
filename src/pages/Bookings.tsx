@@ -61,6 +61,7 @@ const Bookings = () => {
   const [user, setUser] = useState<any>(null);
   const [loyaltyPoints, setLoyaltyPoints] = useState<any>(null);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
+  const [activeMembership, setActiveMembership] = useState<any>(null);
 
   useEffect(() => {
     checkAuth();
@@ -90,6 +91,16 @@ const Bookings = () => {
       .single();
     
     setLoyaltyPoints(pointsData);
+
+    // Fetch active membership
+    const { data: membershipData } = await supabase
+      .from("user_memberships")
+      .select("*, membership_plans(*)")
+      .eq("user_id", session.user.id)
+      .eq("status", "active")
+      .maybeSingle();
+    
+    setActiveMembership(membershipData);
   };
 
   const fetchCentres = async () => {
@@ -192,8 +203,16 @@ const Bookings = () => {
 
     const hours = calculateHours(bookingStart, bookingEnd);
     const baseAmount = hours * selectedSlot.hourly_rate;
+    
+    // Apply membership discount
+    const membershipDiscount = activeMembership 
+      ? (baseAmount * (activeMembership.membership_plans.discount_percentage / 100))
+      : 0;
+    const amountAfterMembership = baseAmount - membershipDiscount;
+    
+    // Apply loyalty points discount
     const pointsDiscount = pointsToRedeem; // 1 point = ₹1
-    const amount = Math.max(0, baseAmount - pointsDiscount);
+    const amount = Math.max(0, amountAfterMembership - pointsDiscount);
 
     try {
       const { data: booking, error: bookingError } = await supabase
@@ -523,9 +542,17 @@ const Bookings = () => {
                   <span className="font-medium">{calculateHours(bookingStart, bookingEnd)} hours</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Base Amount:</span>
+                  <span className="text-sm text-muted-foreground">Original Price:</span>
                   <span className="font-medium">₹{calculateHours(bookingStart, bookingEnd) * selectedSlot.hourly_rate}</span>
                 </div>
+                {activeMembership && (
+                  <div className="flex justify-between items-center text-primary">
+                    <span className="text-sm">Membership Discount ({activeMembership.membership_plans.discount_percentage}%):</span>
+                    <span className="font-medium">
+                      -₹{(calculateHours(bookingStart, bookingEnd) * selectedSlot.hourly_rate * activeMembership.membership_plans.discount_percentage / 100).toFixed(2)}
+                    </span>
+                  </div>
+                )}
                 {pointsToRedeem > 0 && (
                   <div className="flex justify-between items-center text-green-600">
                     <span className="text-sm">Points Discount:</span>
@@ -535,7 +562,13 @@ const Bookings = () => {
                 <div className="flex justify-between items-center pt-2 border-t border-primary/20">
                   <span className="text-sm text-muted-foreground">Total Amount:</span>
                   <span className="text-2xl font-bold text-primary">
-                    ₹{Math.max(0, calculateHours(bookingStart, bookingEnd) * selectedSlot.hourly_rate - pointsToRedeem)}
+                    ₹{(() => {
+                      const base = calculateHours(bookingStart, bookingEnd) * selectedSlot.hourly_rate;
+                      const membershipDiscount = activeMembership 
+                        ? (base * activeMembership.membership_plans.discount_percentage / 100)
+                        : 0;
+                      return Math.max(0, base - membershipDiscount - pointsToRedeem).toFixed(2);
+                    })()}
                   </span>
                 </div>
               </div>
