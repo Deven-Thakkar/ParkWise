@@ -57,11 +57,42 @@ export default function Attendant() {
         .from("parking_centre_attendants")
         .select("centre_id, parking_centres(name)")
         .eq("user_id", user?.id)
-        .single();
+        .maybeSingle();
 
-      if (attendantError || !attendantData) {
-        toast.error("No parking centre assigned to your account");
-        navigate("/dashboard");
+      if (attendantError) {
+        console.error('Error fetching attendant assignment:', attendantError);
+      }
+
+      if (!attendantData) {
+        // Attempt self-heal: assign attendant via backend function, then retry fetch
+        try {
+          const { data: invokeData, error: invokeError } = await supabase.functions.invoke('assign-attendant-role', {
+            body: { email: user?.email, userId: user?.id },
+          });
+          if (invokeError) {
+            console.error('Failed to invoke assign-attendant-role:', invokeError);
+          } else {
+            console.log('assign-attendant-role response:', invokeData);
+          }
+        } catch (e) {
+          console.error('Error invoking assign-attendant-role:', e);
+        }
+
+        const { data: retryData } = await supabase
+          .from("parking_centre_attendants")
+          .select("centre_id, parking_centres(name)")
+          .eq("user_id", user?.id)
+          .maybeSingle();
+
+        if (!retryData) {
+          toast.error("No parking centre assigned to your account");
+          navigate("/dashboard");
+          return;
+        }
+
+        setCentreId(retryData.centre_id);
+        setStatsLoading(false);
+        fetchStats(retryData.centre_id, retryData.parking_centres.name);
         return;
       }
 
