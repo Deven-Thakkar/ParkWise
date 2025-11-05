@@ -224,6 +224,19 @@ const Auth = () => {
                 </form>
               </TabsContent>
             </Tabs>
+            
+            {/* Manager Info */}
+            <Alert className="mt-4 border-primary/20 bg-primary/5">
+              <Info className="h-4 w-4 text-primary" />
+              <AlertDescription className="text-sm">
+                <strong>For Parking Centre Managers:</strong> Use email format{" "}
+                <code className="text-xs bg-background/50 px-1 py-0.5 rounded">
+                  manager#centre-name@gmail.com
+                </code>
+                <br />
+                Available centres: phoenix-mall, bandra-west, andheri-metro
+              </AlertDescription>
+            </Alert>
           </CardContent>
         </Card>
 

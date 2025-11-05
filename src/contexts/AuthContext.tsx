@@ -97,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, fullName: string, phone?: string) => {
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -108,6 +108,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           },
         },
       });
+
+      // Check if this is a manager email and assign role
+      if (!error && data.user) {
+        const managerPattern = /^manager#(.+)@gmail\.com$/;
+        if (managerPattern.test(email)) {
+          try {
+            await supabase.functions.invoke('assign-manager-role', {
+              body: { email, userId: data.user.id }
+            });
+          } catch (managerError) {
+            console.error('Error assigning manager role:', managerError);
+          }
+        }
+      }
+
       return { error };
     } catch (error) {
       return { error };
