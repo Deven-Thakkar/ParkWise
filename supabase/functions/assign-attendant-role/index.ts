@@ -99,12 +99,16 @@ serve(async (req) => {
         .from('parking_centre_attendants')
         .insert({ user_id: userId, centre_id: centre.id });
 
-      if (linkError) {
+      if (linkError && linkError.code !== '23505') {
         console.error('Error linking attendant to centre:', linkError);
         return new Response(
           JSON.stringify({ success: false, message: 'Failed to link attendant to centre', error: linkError }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
         );
+      }
+
+      if (linkError && linkError.code === '23505') {
+        console.warn('Attendant link already exists, proceeding as success');
       }
     }
 
