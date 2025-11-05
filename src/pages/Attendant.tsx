@@ -39,6 +39,47 @@ export default function Attendant() {
     }
   }, [isAuthenticated, hasRole, authLoading]);
 
+  useEffect(() => {
+    if (!centreId) return;
+
+    // Set up real-time subscriptions for bookings and parking slots
+    const channel = supabase
+      .channel('attendant-dashboard-updates')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'bookings'
+        },
+        () => {
+          console.log('Booking updated, refreshing stats');
+          if (centreId && stats.centreName) {
+            fetchStats(centreId, stats.centreName);
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'parking_slots'
+        },
+        () => {
+          console.log('Parking slot updated, refreshing stats');
+          if (centreId && stats.centreName) {
+            fetchStats(centreId, stats.centreName);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [centreId, stats.centreName]);
+
   const checkAttendantStatus = async () => {
     try {
       if (!isAuthenticated) {
