@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase as rawSupabase } from '@/integrations/supabase/client';
+const supabase = rawSupabase as any;
 
 export type UserRole = 'admin' | 'staff' | 'user';
 

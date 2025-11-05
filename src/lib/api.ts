@@ -3,7 +3,8 @@
  * Organizes all Supabase calls by domain for better maintainability
  */
 
-import { supabase } from "@/integrations/supabase/client";
+import { supabase as rawSupabase } from "@/integrations/supabase/client";
+const supabase = rawSupabase as any;
 
 // ============= Authentication =============
 

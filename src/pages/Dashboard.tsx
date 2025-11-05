@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import { getTierByPoints } from "@/data/mockData";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase as rawSupabase } from "@/integrations/supabase/client";
+const supabase = rawSupabase as any;
 
 export default function Dashboard() {
   const navigate = useNavigate();
