@@ -3,7 +3,7 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase as rawSupabase } from '@/integrations/supabase/client';
 const supabase = rawSupabase as any;
 
-export type UserRole = 'admin' | 'staff' | 'user';
+export type UserRole = 'admin' | 'manager' | 'staff' | 'user';
 
 export interface UserProfile {
   id: string;
@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data: rolesData, error: rolesError } = await supabase
         .from('user_roles')
         .select('role')
-        .eq('id', userId);
+        .eq('user_id', userId);
 
       if (rolesError) throw rolesError;
       setRoles(rolesData?.map(r => r.role as UserRole) || []);

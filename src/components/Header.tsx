@@ -70,6 +70,18 @@ export default function Header() {
                   </Button>
                 )}
                 
+                {hasRole('manager') && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => navigate("/manager")}
+                    className="gap-2"
+                  >
+                    <Shield className="h-4 w-4" />
+                    Manager
+                  </Button>
+                )}
+                
                 <Button
                   variant="outline"
                   size="sm"
@@ -156,6 +168,21 @@ export default function Header() {
                       >
                         <Shield className="h-4 w-4" />
                         Admin
+                      </Button>
+                    )}
+                    
+                    {hasRole('manager') && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          navigate("/manager");
+                          setMobileMenuOpen(false);
+                        }}
+                        className="w-full gap-2 justify-start"
+                      >
+                        <Shield className="h-4 w-4" />
+                        Manager
                       </Button>
                     )}
                     
