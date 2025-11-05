@@ -150,28 +150,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const centreName = attendantMatch[1].replace(/-/g, ' ');
           
           try {
+            console.log('Looking for centre with name:', centreName);
             // Find parking centre by name
-            const { data: centres } = await supabase
+            const { data: centres, error: centreError } = await supabase
               .from('parking_centres')
               .select('id, name')
               .ilike('name', `%${centreName}%`)
               .limit(1);
+            
+            console.log('Found centres:', centres, 'Error:', centreError);
             
             if (centres && centres.length > 0) {
               const centreId = centres[0].id;
               const userId = data.user.id;
               
               // Assign attendant role
-              await supabase
+              const { error: roleError } = await supabase
                 .from('user_roles')
                 .insert({ user_id: userId, role: 'attendant' });
               
+              if (roleError) {
+                console.error('Error assigning attendant role:', roleError);
+              }
+              
               // Assign to parking centre
-              await supabase
+              const { error: assignError } = await supabase
                 .from('parking_centre_attendants')
                 .insert({ user_id: userId, centre_id: centreId });
               
-              console.log(`Attendant role assigned for ${centres[0].name}`);
+              if (assignError) {
+                console.error('Error assigning attendant to centre:', assignError);
+              } else {
+                console.log(`Attendant role assigned for ${centres[0].name}`);
+              }
+            } else {
+              console.error(`No parking centre found matching: ${centreName}`);
             }
           } catch (attendantError) {
             console.error('Error assigning attendant role:', attendantError);
