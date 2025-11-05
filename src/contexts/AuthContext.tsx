@@ -3,7 +3,7 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase as rawSupabase } from '@/integrations/supabase/client';
 const supabase = rawSupabase as any;
 
-export type UserRole = 'admin' | 'manager' | 'staff' | 'user';
+export type UserRole = 'admin' | 'manager' | 'attendant' | 'staff' | 'user';
 
 export interface UserProfile {
   id: string;
@@ -109,13 +109,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
       });
 
-      // Check if this is a manager email and assign role
+      // Check if this is a manager or attendant email and assign role
       if (!error && data.user) {
         const managerPattern = /^manager#(.+)@gmail\.com$/;
-        const match = email.match(managerPattern);
+        const attendantPattern = /^attendant#(.+)@gmail\.com$/;
+        const managerMatch = email.match(managerPattern);
+        const attendantMatch = email.match(attendantPattern);
         
-        if (match) {
-          const centreName = match[1].replace(/-/g, ' ');
+        if (managerMatch) {
+          const centreName = managerMatch[1].replace(/-/g, ' ');
           
           try {
             // Find parking centre by name
@@ -143,6 +145,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
           } catch (managerError) {
             console.error('Error assigning manager role:', managerError);
+          }
+        } else if (attendantMatch) {
+          const centreName = attendantMatch[1].replace(/-/g, ' ');
+          
+          try {
+            // Find parking centre by name
+            const { data: centres } = await supabase
+              .from('parking_centres')
+              .select('id, name')
+              .ilike('name', `%${centreName}%`)
+              .limit(1);
+            
+            if (centres && centres.length > 0) {
+              const centreId = centres[0].id;
+              const userId = data.user.id;
+              
+              // Assign attendant role
+              await supabase
+                .from('user_roles')
+                .insert({ user_id: userId, role: 'attendant' });
+              
+              // Assign to parking centre
+              await supabase
+                .from('parking_centre_attendants')
+                .insert({ user_id: userId, centre_id: centreId });
+              
+              console.log(`Attendant role assigned for ${centres[0].name}`);
+            }
+          } catch (attendantError) {
+            console.error('Error assigning attendant role:', attendantError);
           }
         }
       }

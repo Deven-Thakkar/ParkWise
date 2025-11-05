@@ -200,6 +200,35 @@ export type Database = {
         }
         Relationships: []
       }
+      parking_centre_attendants: {
+        Row: {
+          centre_id: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          centre_id: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          centre_id?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parking_centre_attendants_centre_id_fkey"
+            columns: ["centre_id"]
+            isOneToOne: false
+            referencedRelation: "parking_centres"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       parking_centre_managers: {
         Row: {
           centre_id: string
@@ -622,12 +651,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_attendant_centre_id: { Args: { _user_id: string }; Returns: string }
       get_manager_centre_id: { Args: { _user_id: string }; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      is_attendant_of_centre: {
+        Args: { _centre_id: string; _user_id: string }
         Returns: boolean
       }
       is_manager_of_centre: {

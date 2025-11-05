@@ -13,6 +13,7 @@ import Bookings from "./pages/Bookings";
 import FindParking from "./pages/FindParking";
 import Admin from "./pages/Admin";
 import Manager from "./pages/Manager";
+import Attendant from "./pages/Attendant";
 import Support from "./pages/Support";
 import Memberships from "./pages/Memberships";
 import BookingHistory from "./pages/BookingHistory";
@@ -36,6 +37,7 @@ const App = () => (
             <Route path="/find-parking" element={<FindParking />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/manager" element={<Manager />} />
+            <Route path="/attendant" element={<Attendant />} />
             <Route path="/support" element={<Support />} />
             <Route path="/memberships" element={<Memberships />} />
             <Route path="/booking-history" element={<BookingHistory />} />

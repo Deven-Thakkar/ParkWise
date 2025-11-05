@@ -43,6 +43,12 @@ export default function Dashboard() {
       return;
     }
     
+    // Redirect attendants to their dashboard
+    if (isAuthenticated && hasRole && hasRole('attendant')) {
+      navigate("/attendant");
+      return;
+    }
+    
     // Redirect admins to admin dashboard
     if (isAuthenticated && hasRole && hasRole('admin')) {
       navigate("/admin");
