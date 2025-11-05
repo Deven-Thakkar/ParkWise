@@ -14,7 +14,8 @@ import {
   TrendingUp,
   History,
   Plus,
-  LogOut
+  LogOut,
+  Crown
 } from "lucide-react";
 import { getTierByPoints } from "@/data/mockData";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ export default function Dashboard() {
   const [loyaltyPoints, setLoyaltyPoints] = useState(0);
   const [activeBookings, setActiveBookings] = useState<any[]>([]);
   const [vehicleCount, setVehicleCount] = useState(0);
+  const [activeMembership, setActiveMembership] = useState<any>(null);
 
   useEffect(() => {
     if (!isAuthenticated && !authLoading) {
@@ -73,6 +75,17 @@ export default function Dashboard() {
 
       if (vehicleError) throw vehicleError;
       setVehicleCount(count || 0);
+
+      // Fetch active membership
+      const { data: membershipData, error: membershipError } = await supabase
+        .from("user_memberships")
+        .select("*, membership_plans(*)")
+        .eq("user_id", profile?.id)
+        .eq("status", "active")
+        .maybeSingle();
+
+      if (membershipError && membershipError.code !== 'PGRST116') throw membershipError;
+      setActiveMembership(membershipData);
 
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
@@ -223,6 +236,46 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Active Membership */}
+        {activeMembership && (
+          <Card className="mb-8 animate-fade-in border-primary/30 bg-gradient-to-br from-primary/5 to-primary/10">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Crown className="h-6 w-6 text-primary" />
+                  <div>
+                    <CardTitle className="text-xl">Active Membership</CardTitle>
+                    <CardDescription className="text-primary font-semibold mt-1">
+                      {activeMembership.membership_plans?.name || 'Premium Plan'}
+                    </CardDescription>
+                  </div>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => navigate("/memberships")}>
+                  Manage
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-6 text-sm">
+                <div>
+                  <p className="text-muted-foreground mb-1">Discount</p>
+                  <p className="font-semibold">{activeMembership.membership_plans?.discount_percentage || 0}% off</p>
+                </div>
+                <div className="h-8 w-px bg-border" />
+                <div>
+                  <p className="text-muted-foreground mb-1">Valid Until</p>
+                  <p className="font-semibold">{new Date(activeMembership.end_date).toLocaleDateString()}</p>
+                </div>
+                <div className="h-8 w-px bg-border" />
+                <div>
+                  <p className="text-muted-foreground mb-1">Status</p>
+                  <p className="font-semibold text-green-600">Active</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Active Bookings */}
         <Card className="mb-8 animate-fade-in">
