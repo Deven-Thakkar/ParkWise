@@ -20,7 +20,6 @@ export default function Header() {
   const navLinks = [
     { label: "Features", path: "/#features" },
     { label: "Find Parking", path: "/find-parking" },
-    { label: "Locations", path: "/#locations" },
   ];
 
   return (
