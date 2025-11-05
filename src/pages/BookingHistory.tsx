@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { BookingCard } from "@/components/shared/BookingCard";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { QRCodeSVG } from "qrcode.react";
 
 interface Booking {
   id: string;
@@ -319,13 +320,22 @@ export default function BookingHistory() {
             <DialogTitle>Parking Token QR Code</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col items-center justify-center py-8">
-            <div className="p-8 bg-white rounded-lg mb-4">
-              <div className="text-center text-6xl">📱</div>
-            </div>
-            <p className="font-mono font-bold text-xl text-primary mb-2">{selectedToken}</p>
-            <p className="text-sm text-muted-foreground text-center">
-              Show this token at the parking entrance
-            </p>
+            {selectedToken && (
+              <>
+                <div className="p-6 bg-white rounded-lg mb-4">
+                  <QRCodeSVG 
+                    value={selectedToken} 
+                    size={200}
+                    level="H"
+                    includeMargin={true}
+                  />
+                </div>
+                <p className="font-mono font-bold text-xl text-primary mb-2">{selectedToken}</p>
+                <p className="text-sm text-muted-foreground text-center">
+                  Show this QR code at the parking entrance
+                </p>
+              </>
+            )}
           </div>
         </DialogContent>
       </Dialog>
