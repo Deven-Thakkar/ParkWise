@@ -112,11 +112,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Check if this is a manager email and assign role
       if (!error && data.user) {
         const managerPattern = /^manager#(.+)@gmail\.com$/;
-        if (managerPattern.test(email)) {
+        const match = email.match(managerPattern);
+        
+        if (match) {
+          const centreName = match[1].replace(/-/g, ' ');
+          
           try {
-            await supabase.functions.invoke('assign-manager-role', {
-              body: { email, userId: data.user.id }
-            });
+            // Find parking centre by name
+            const { data: centres } = await supabase
+              .from('parking_centres')
+              .select('id, name')
+              .ilike('name', `%${centreName}%`)
+              .limit(1);
+            
+            if (centres && centres.length > 0) {
+              const centreId = centres[0].id;
+              const userId = data.user.id;
+              
+              // Assign manager role
+              await supabase
+                .from('user_roles')
+                .insert({ user_id: userId, role: 'manager' });
+              
+              // Assign to parking centre
+              await supabase
+                .from('parking_centre_managers')
+                .insert({ user_id: userId, centre_id: centreId });
+              
+              console.log(`Manager role assigned for ${centres[0].name}`);
+            }
           } catch (managerError) {
             console.error('Error assigning manager role:', managerError);
           }

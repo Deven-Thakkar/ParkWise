@@ -24,7 +24,7 @@ const supabase = rawSupabase as any;
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { profile, signOut, isAuthenticated, loading: authLoading } = useAuth();
+  const { profile, signOut, isAuthenticated, loading: authLoading, hasRole } = useAuth();
   const [loading, setLoading] = useState(true);
   const [loyaltyPoints, setLoyaltyPoints] = useState(0);
   const [activeBookings, setActiveBookings] = useState<any[]>([]);
@@ -37,10 +37,22 @@ export default function Dashboard() {
       return;
     }
     
+    // Redirect managers to their dashboard
+    if (isAuthenticated && hasRole && hasRole('manager')) {
+      navigate("/manager");
+      return;
+    }
+    
+    // Redirect admins to admin dashboard
+    if (isAuthenticated && hasRole && hasRole('admin')) {
+      navigate("/admin");
+      return;
+    }
+    
     if (isAuthenticated && profile) {
       fetchDashboardData();
     }
-  }, [isAuthenticated, authLoading, navigate, profile]);
+  }, [isAuthenticated, authLoading, navigate, profile, hasRole]);
 
   const fetchDashboardData = async () => {
     try {
