@@ -42,6 +42,12 @@ export default function Attendant() {
   useEffect(() => {
     if (!centreId) return;
 
+    // Fetch initial stats
+    const centreName = stats.centreName;
+    if (centreName) {
+      fetchStats(centreId, centreName);
+    }
+
     // Set up real-time subscriptions for bookings and parking slots
     const channel = supabase
       .channel('attendant-dashboard-updates')
@@ -52,10 +58,12 @@ export default function Attendant() {
           schema: 'public',
           table: 'bookings'
         },
-        () => {
-          console.log('Booking updated, refreshing stats');
-          if (centreId && stats.centreName) {
-            fetchStats(centreId, stats.centreName);
+        (payload) => {
+          console.log('Booking changed:', payload);
+          // Re-fetch stats when bookings change
+          const currentCentreName = stats.centreName;
+          if (currentCentreName) {
+            fetchStats(centreId, currentCentreName);
           }
         }
       )
@@ -66,10 +74,12 @@ export default function Attendant() {
           schema: 'public',
           table: 'parking_slots'
         },
-        () => {
-          console.log('Parking slot updated, refreshing stats');
-          if (centreId && stats.centreName) {
-            fetchStats(centreId, stats.centreName);
+        (payload) => {
+          console.log('Parking slot changed:', payload);
+          // Re-fetch stats when slots change
+          const currentCentreName = stats.centreName;
+          if (currentCentreName) {
+            fetchStats(centreId, currentCentreName);
           }
         }
       )
@@ -78,7 +88,7 @@ export default function Attendant() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [centreId, stats.centreName]);
+  }, [centreId]);
 
   const checkAttendantStatus = async () => {
     try {
