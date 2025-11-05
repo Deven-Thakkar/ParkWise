@@ -98,6 +98,8 @@ const Bookings = () => {
       .select("*, membership_plans(*)")
       .eq("user_id", session.user.id)
       .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
     
     setActiveMembership(membershipData);
@@ -504,11 +506,15 @@ const Bookings = () => {
                     value={pointsToRedeem}
                     onChange={(e) => {
                       const value = parseInt(e.target.value) || 0;
+                      const base = bookingStart && bookingEnd && selectedSlot 
+                        ? calculateHours(bookingStart, bookingEnd) * selectedSlot.hourly_rate 
+                        : 0;
+                      const membershipDiscount = activeMembership 
+                        ? (base * (activeMembership.membership_plans.discount_percentage / 100))
+                        : 0;
                       const maxPoints = Math.min(
                         loyaltyPoints.points,
-                        bookingStart && bookingEnd && selectedSlot 
-                          ? calculateHours(bookingStart, bookingEnd) * selectedSlot.hourly_rate 
-                          : 0
+                        Math.max(0, base - membershipDiscount)
                       );
                       setPointsToRedeem(Math.max(0, Math.min(value, maxPoints)));
                     }}
@@ -519,11 +525,12 @@ const Bookings = () => {
                     variant="outline"
                     onClick={() => {
                       if (bookingStart && bookingEnd && selectedSlot) {
-                        const maxPoints = Math.min(
-                          loyaltyPoints.points,
-                          calculateHours(bookingStart, bookingEnd) * selectedSlot.hourly_rate
-                        );
-                        setPointsToRedeem(maxPoints);
+                         const base = calculateHours(bookingStart, bookingEnd) * selectedSlot.hourly_rate;
+                         const membershipDiscount = activeMembership 
+                           ? (base * activeMembership.membership_plans.discount_percentage / 100)
+                           : 0;
+                         const maxPoints = Math.min(loyaltyPoints.points, Math.max(0, base - membershipDiscount));
+                         setPointsToRedeem(maxPoints);
                       }
                     }}
                     disabled={!bookingStart || !bookingEnd || !selectedSlot}

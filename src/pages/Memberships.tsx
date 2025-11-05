@@ -71,6 +71,8 @@ export default function Memberships() {
         .select("*, membership_plans(*)")
         .eq("user_id", userId)
         .eq("status", "active")
+        .order("created_at", { ascending: false })
+        .limit(1)
         .maybeSingle();
 
       if (error) throw error;
@@ -104,11 +106,12 @@ export default function Memberships() {
           return;
         }
 
-        // Deactivate old membership
-        await supabase
+        // Remove previous active membership (DB doesn't allow 'inactive' status)
+        const { error: delErr } = await supabase
           .from("user_memberships")
-          .update({ status: "inactive" })
+          .delete()
           .eq("id", activeMembership.id);
+        if (delErr) throw delErr;
       }
 
       const startDate = new Date();

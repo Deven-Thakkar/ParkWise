@@ -82,6 +82,8 @@ export default function Dashboard() {
         .select("*, membership_plans(*)")
         .eq("user_id", profile?.id)
         .eq("status", "active")
+        .order("created_at", { ascending: false })
+        .limit(1)
         .maybeSingle();
 
       if (membershipError && membershipError.code !== 'PGRST116') throw membershipError;
