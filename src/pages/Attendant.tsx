@@ -288,7 +288,7 @@ export default function Attendant() {
           </TabsList>
 
           <TabsContent value="bookings">
-            <BookingsTab />
+            <BookingsTab centreId={centreId} />
           </TabsContent>
         </Tabs>
       </main>

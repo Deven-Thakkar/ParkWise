@@ -19,25 +19,48 @@ interface Booking {
   parking_slots?: { slot_number: string };
 }
 
-export default function BookingsTab() {
+interface BookingsTabProps {
+  centreId?: string;
+}
+
+export default function BookingsTab({ centreId }: BookingsTabProps) {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchBookings();
-  }, []);
+  }, [centreId]);
 
   const fetchBookings = async () => {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from("bookings")
         .select(`
           *,
           profiles(full_name),
           vehicles(vehicle_number, vehicle_type),
-          parking_slots(slot_number)
+          parking_slots(slot_number, parking_zones(centre_id))
         `)
         .order("booking_start", { ascending: false });
+
+      // If centreId is provided (for attendants/managers), filter by centre
+      if (centreId) {
+        const { data: zones } = await supabase
+          .from("parking_zones")
+          .select("id")
+          .eq("centre_id", centreId);
+
+        const zoneIds = zones?.map(z => z.id) || [];
+        const { data: slots } = await supabase
+          .from("parking_slots")
+          .select("id")
+          .in("zone_id", zoneIds);
+
+        const slotIds = slots?.map(s => s.id) || [];
+        query = query.in("slot_id", slotIds);
+      }
+
+      const { data, error } = await query;
 
       if (error) throw error;
       setBookings(data || []);
