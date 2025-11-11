@@ -10,6 +10,7 @@ import { Calendar } from "lucide-react";
 
 interface Booking {
   id: string;
+  slot_id: string;
   booking_start: string;
   booking_end: string;
   status: string;
@@ -93,21 +94,54 @@ export default function BookingsTab({ centreId }: BookingsTabProps) {
     }
   };
 
-  const updateBookingStatus = async (bookingId: string, newStatus: string) => {
-    try {
-      const { error } = await supabase
-        .from("bookings")
-        .update({ status: newStatus })
-        .eq("id", bookingId);
-
-      if (error) throw error;
-      toast.success("Booking status updated");
-      fetchBookings();
-    } catch (error) {
-      console.error("Error updating booking:", error);
-      toast.error("Failed to update booking");
+const updateBookingStatus = async (bookingId: string, newStatus: string) => {
+  try {
+    const booking = bookings.find(b => b.id === bookingId);
+    if (!booking) {
+      toast.error("Booking not found");
+      return;
     }
-  };
+
+    const now = new Date().toISOString();
+    const bookingUpdates: Record<string, any> = { status: newStatus };
+    if (newStatus === "active") bookingUpdates.actual_start = now;
+    if (newStatus === "completed") bookingUpdates.actual_end = now;
+
+    const { error: bookingError } = await supabase
+      .from("bookings")
+      .update(bookingUpdates)
+      .eq("id", bookingId);
+
+    if (bookingError) throw bookingError;
+
+    // Keep slot status in sync so attendant stats update correctly
+    if (newStatus === "active") {
+      const { error: slotErr } = await supabase
+        .from("parking_slots")
+        .update({ status: "occupied" })
+        .eq("id", booking.slot_id);
+      if (slotErr) {
+        console.error("Error updating slot to occupied:", slotErr);
+        toast.warning("Booking updated, but slot status not updated.");
+      }
+    } else if (newStatus === "completed" || newStatus === "cancelled") {
+      const { error: slotErr } = await supabase
+        .from("parking_slots")
+        .update({ status: "available" })
+        .eq("id", booking.slot_id);
+      if (slotErr) {
+        console.error("Error updating slot to available:", slotErr);
+        toast.warning("Booking updated, but slot status not updated.");
+      }
+    }
+
+    toast.success("Booking status updated");
+    fetchBookings();
+  } catch (error) {
+    console.error("Error updating booking:", error);
+    toast.error("Failed to update booking");
+  }
+};
 
   const getStatusColor = (status: string) => {
     switch (status) {
