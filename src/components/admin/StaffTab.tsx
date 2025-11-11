@@ -37,7 +37,7 @@ export default function StaffTab() {
     name: "",
     email: "",
     phone: "",
-    role: "security",
+    role: "Security",
     shift_timing: ""
   });
 
@@ -143,7 +143,7 @@ export default function StaffTab() {
         name: "",
         email: "",
         phone: "",
-        role: "security",
+        role: "Security",
         shift_timing: ""
       });
       await fetchStaff(centreId);
@@ -221,9 +221,9 @@ export default function StaffTab() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="security">Security</SelectItem>
-                    <SelectItem value="maintenance">Maintenance</SelectItem>
-                    <SelectItem value="support">Support</SelectItem>
+                    <SelectItem value="Manager">Manager</SelectItem>
+                    <SelectItem value="Attendant">Attendant</SelectItem>
+                    <SelectItem value="Security">Security</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
