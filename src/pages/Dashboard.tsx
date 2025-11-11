@@ -70,6 +70,7 @@ export default function Dashboard() {
           vehicles(vehicle_number, vehicle_model, vehicle_type),
           parking_slots(slot_number)
         `)
+        .eq("user_id", profile?.id)
         .in('status', ['pending', 'active'])
         .order('booking_start', { ascending: false });
 
@@ -89,7 +90,8 @@ export default function Dashboard() {
       // Fetch vehicle count
       const { count, error: vehicleError } = await supabase
         .from("vehicles")
-        .select("*", { count: 'exact', head: true });
+        .select("*", { count: 'exact', head: true })
+        .eq("user_id", profile?.id);
 
       if (vehicleError) throw vehicleError;
       setVehicleCount(count || 0);

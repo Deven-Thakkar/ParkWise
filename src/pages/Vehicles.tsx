@@ -1,3 +1,4 @@
+import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase as rawSupabase } from "@/integrations/supabase/client";
@@ -40,11 +41,12 @@ const Vehicles = () => {
     vehicle_model: "",
     vehicle_color: "",
   });
+  const { profile } = useAuth();
 
   useEffect(() => {
-    checkAuth();
-    fetchVehicles();
-  }, []);
+  checkAuth();
+  if (profile?.id) fetchVehicles();
+}, [profile]);
 
   const checkAuth = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -58,6 +60,7 @@ const Vehicles = () => {
       const { data, error } = await supabase
         .from("vehicles")
         .select("*")
+        .eq("user_id", profile?.id)
         .order("created_at", { ascending: false });
 
       if (error) throw error;

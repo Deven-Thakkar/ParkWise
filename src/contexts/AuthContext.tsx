@@ -96,107 +96,111 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signUp = async (email: string, password: string, fullName: string, phone?: string) => {
-    try {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/`,
-          data: {
-            full_name: fullName,
-            phone: phone,
-          },
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/`,
+        data: {
+          full_name: fullName,
+          phone: phone,
         },
-      });
+      },
+    });
 
-      // Check if this is a manager or attendant email and assign role
-      if (!error && data.user) {
-        const managerPattern = /^manager#(.+)@gmail\.com$/;
-        const attendantPattern = /^attendant#(.+)@gmail\.com$/;
-        const managerMatch = email.match(managerPattern);
-        const attendantMatch = email.match(attendantPattern);
-        
+    if (error) {
+      console.error("Error during signUp:", error);
+      return { error };
+    }
+
+    // Ensure profile row exists in `profiles`
+    try {
+      if (data?.user?.id) {
+        const userId = data.user.id;
+
+        await supabase
+          .from("profiles")
+          .insert({
+            id: userId,
+            full_name: fullName,
+            email: email,
+            phone: phone || null,
+          })
+          .select(); // select() not required but returns inserted row in some clients
+      }
+    } catch (profileErr) {
+      // Don't block signup flow if profile insert fails — log for debugging
+      console.error("Failed to insert profile after signUp:", profileErr);
+    }
+
+    // Assign manager/attendant role and link to centre (your current logic)
+    try {
+      const managerPattern = /^manager#(.+)@gmail\.com$/i;
+      const attendantPattern = /^attendant#(.+)@gmail\.com$/i;
+      const managerMatch = email.match(managerPattern);
+      const attendantMatch = email.match(attendantPattern);
+
+      if (data?.user) {
+        const userId = data.user.id;
+
         if (managerMatch) {
-          const centreName = managerMatch[1].replace(/-/g, ' ');
-          
-          try {
-            // Find parking centre by name
-            const { data: centres } = await supabase
-              .from('parking_centres')
-              .select('id, name')
-              .ilike('name', `%${centreName}%`)
-              .limit(1);
-            
-            if (centres && centres.length > 0) {
-              const centreId = centres[0].id;
-              const userId = data.user.id;
-              
-              // Assign manager role
-              await supabase
-                .from('user_roles')
-                .insert({ user_id: userId, role: 'manager' });
-              
-              // Assign to parking centre
-              await supabase
-                .from('parking_centre_managers')
-                .insert({ user_id: userId, centre_id: centreId });
-              
-              console.log(`Manager role assigned for ${centres[0].name}`);
-            }
-          } catch (managerError) {
-            console.error('Error assigning manager role:', managerError);
+          const centreName = managerMatch[1].replace(/-/g, " ");
+          const { data: centres } = await supabase
+            .from("parking_centres")
+            .select("id, name")
+            .ilike("name", `%${centreName}%`)
+            .limit(1);
+
+          if (centres && centres.length > 0) {
+            const centreId = centres[0].id;
+
+            await supabase.from("user_roles").insert({ user_id: userId, role: "manager" });
+            await supabase.from("parking_centre_managers").insert({ user_id: userId, centre_id: centreId });
+            console.log(`Manager role assigned for ${centres[0].name}`);
+          } else {
+            console.warn(`No parking centre found matching: ${centreName}`);
           }
         } else if (attendantMatch) {
-          const centreName = attendantMatch[1].replace(/-/g, ' ');
-          
-          try {
-            console.log('Looking for centre with name:', centreName);
-            // Find parking centre by name
-            const { data: centres, error: centreError } = await supabase
-              .from('parking_centres')
-              .select('id, name')
-              .ilike('name', `%${centreName}%`)
-              .limit(1);
-            
-            console.log('Found centres:', centres, 'Error:', centreError);
-            
-            if (centres && centres.length > 0) {
-              const centreId = centres[0].id;
-              const userId = data.user.id;
-              
-              // Assign attendant role
-              const { error: roleError } = await supabase
-                .from('user_roles')
-                .insert({ user_id: userId, role: 'attendant' });
-              
-              if (roleError) {
-                console.error('Error assigning attendant role:', roleError);
-              }
-              
-              // Assign to parking centre
-              const { error: assignError } = await supabase
-                .from('parking_centre_attendants')
-                .insert({ user_id: userId, centre_id: centreId });
-              
-              if (assignError) {
-                console.error('Error assigning attendant to centre:', assignError);
-              } else {
-                console.log(`Attendant role assigned for ${centres[0].name}`);
-              }
-            } else {
-              console.error(`No parking centre found matching: ${centreName}`);
-            }
-          } catch (attendantError) {
-            console.error('Error assigning attendant role:', attendantError);
+          const centreName = attendantMatch[1].replace(/-/g, " ");
+          const { data: centres, error: centreError } = await supabase
+            .from("parking_centres")
+            .select("id, name")
+            .ilike("name", `%${centreName}%`)
+            .limit(1);
+
+          if (centreError) console.error("Error finding centre for attendant:", centreError);
+
+          if (centres && centres.length > 0) {
+            const centreId = centres[0].id;
+            await supabase.from("user_roles").insert({ user_id: userId, role: "attendant" });
+            await supabase.from("parking_centre_attendants").insert({ user_id: userId, centre_id: centreId });
+            console.log(`Attendant role assigned for ${centres[0].name}`);
+          } else {
+            console.warn(`No parking centre found matching: ${centreName}`);
           }
         }
       }
-
-      return { error };
-    } catch (error) {
-      return { error };
+    } catch (roleErr) {
+      console.error("Error assigning roles after signUp:", roleErr);
     }
-  };
+
+    // Immediately fetch user data to populate profile/roles in context (optional but helpful)
+    try {
+      if (data?.user?.id) {
+        await fetchUserData(data.user.id);
+      }
+    } catch (fetchErr) {
+      console.error("Error fetching user data after signUp:", fetchErr);
+    }
+
+    return { error: null };
+  } catch (error) {
+    console.error("Unexpected signUp error:", error);
+    return { error };
+  }
+};
+
 
   const signIn = async (email: string, password: string) => {
     try {

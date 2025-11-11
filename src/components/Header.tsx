@@ -1,3 +1,4 @@
+import logo from "./assets/logo.png";
 import { useNavigate } from "react-router-dom";
 import { Button } from "./ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -19,9 +20,10 @@ export default function Header() {
 
   const navLinks = [
     { label: "Features", path: "/#features" },
-    { label: "Find Parking", path: "/find-parking" },
-    ...(hasRole('attendant') ? [] : [{ label: "Support", path: "/support" }]),
+    ...(!hasRole('manager') ? [{ label: "Find Parking", path: "/find-parking" }] : []),
+    ...(!hasRole('attendant') && !hasRole('manager') ? [{ label: "Support", path: "/support" }] : []),
   ];
+
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/50">
@@ -32,8 +34,15 @@ export default function Header() {
             className="flex items-center gap-3 cursor-pointer group" 
             onClick={() => navigate("/")}
           >
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <span className="text-primary-foreground font-bold text-xl">P</span>
+            <div 
+              className="flex items-center gap-3 cursor-pointer group" 
+              onClick={() => navigate("/")}
+            >
+              <img 
+                src={logo} 
+                alt="ParkWise Logo" 
+                className="h-10 w-10 rounded-xl object-cover group-hover:scale-110 transition-transform"
+              />
             </div>
             <span className="text-2xl font-bold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
               ParkWise
