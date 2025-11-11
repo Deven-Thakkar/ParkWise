@@ -106,7 +106,7 @@ export default function StaffTab() {
         role: formData.role,
         shift_timing: formData.shift_timing || null,
         centre_id: centreId
-      });
+      }, { returning: 'minimal' });
 
       if (error) throw error;
 
