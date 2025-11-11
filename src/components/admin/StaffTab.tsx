@@ -37,7 +37,7 @@ export default function StaffTab() {
     name: "",
     email: "",
     phone: "",
-    role: "Security Guard",
+    role: "security",
     shift_timing: ""
   });
 
@@ -143,7 +143,7 @@ export default function StaffTab() {
         name: "",
         email: "",
         phone: "",
-        role: "Security Guard",
+        role: "security",
         shift_timing: ""
       });
       await fetchStaff(centreId);
@@ -214,20 +214,19 @@ export default function StaffTab() {
                   />
                 </div>
                 
-                <div className="space-y-2">
-                  <Label htmlFor="role">Role *</Label>
-                  <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value })}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Security Guard">Security Guard</SelectItem>
-                      <SelectItem value="Parking Attendant">Parking Attendant</SelectItem>
-                      <SelectItem value="Supervisor">Supervisor</SelectItem>
-                      <SelectItem value="Maintenance">Maintenance</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="role">Role *</Label>
+                <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value })}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="security">Security</SelectItem>
+                    <SelectItem value="maintenance">Maintenance</SelectItem>
+                    <SelectItem value="support">Support</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
                 
                 <div className="space-y-2">
                   <Label htmlFor="shift">Shift Timing</Label>
