@@ -318,10 +318,9 @@ export default function StaffTab() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Security Guard">Security Guard</SelectItem>
-                    <SelectItem value="Parking Attendant">Parking Attendant</SelectItem>
-                    <SelectItem value="Supervisor">Supervisor</SelectItem>
-                    <SelectItem value="Maintenance">Maintenance</SelectItem>
+                    <SelectItem value="Manager">Manager</SelectItem>
+                    <SelectItem value="Attendant">Attendant</SelectItem>
+                    <SelectItem value="Security">Security</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
