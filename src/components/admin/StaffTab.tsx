@@ -4,8 +4,14 @@ const supabase = rawSupabase as any;
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { UserCog } from "lucide-react";
+import { UserCog, Plus } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface Staff {
   id: string;
@@ -19,19 +25,57 @@ interface Staff {
 }
 
 export default function StaffTab() {
+  const { user } = useAuth();
   const [staff, setStaff] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [centreId, setCentreId] = useState<string | null>(null);
+  
+  // Form state
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    role: "Security Guard",
+    shift_timing: ""
+  });
 
   useEffect(() => {
-    fetchStaff();
-  }, []);
+    fetchManagerCentre();
+  }, [user]);
 
-  const fetchStaff = async () => {
+  const fetchManagerCentre = async () => {
+    if (!user) return;
+    
     try {
-      const { data, error } = await supabase
+      const { data: managerData } = await supabase
+        .from("parking_centre_managers")
+        .select("centre_id")
+        .eq("user_id", user.id)
+        .single();
+      
+      if (managerData) {
+        setCentreId(managerData.centre_id);
+        fetchStaff(managerData.centre_id);
+      }
+    } catch (error) {
+      console.error("Error fetching manager centre:", error);
+    }
+  };
+
+  const fetchStaff = async (managerCentreId?: string) => {
+    try {
+      let query = supabase
         .from("staff")
         .select("*, parking_centres(name)")
         .order("hired_date", { ascending: false });
+      
+      // If manager, filter by their centre
+      if (managerCentreId) {
+        query = query.eq("centre_id", managerCentreId);
+      }
+
+      const { data, error } = await query;
 
       if (error) throw error;
       setStaff(data || []);
@@ -40,6 +84,45 @@ export default function StaffTab() {
       toast.error("Failed to load staff");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAddStaff = async () => {
+    if (!centreId) {
+      toast.error("No parking centre assigned");
+      return;
+    }
+
+    if (!formData.name || !formData.email || !formData.phone || !formData.role) {
+      toast.error("Please fill in all required fields");
+      return;
+    }
+
+    try {
+      const { error } = await supabase.from("staff").insert({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        role: formData.role,
+        shift_timing: formData.shift_timing || null,
+        centre_id: centreId
+      });
+
+      if (error) throw error;
+
+      toast.success("Staff member added successfully");
+      setIsDialogOpen(false);
+      setFormData({
+        name: "",
+        email: "",
+        phone: "",
+        role: "Security Guard",
+        shift_timing: ""
+      });
+      fetchStaff(centreId);
+    } catch (error) {
+      console.error("Error adding staff:", error);
+      toast.error("Failed to add staff member");
     }
   };
 
@@ -60,9 +143,93 @@ export default function StaffTab() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Staff Management</CardTitle>
-        <CardDescription>View and manage staff members</CardDescription>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>Staff Management</CardTitle>
+          <CardDescription>View and manage staff members</CardDescription>
+        </div>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Button>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Staff
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add New Staff Member</DialogTitle>
+              <DialogDescription>
+                Add a new staff member to your parking centre
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name *</Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="Enter staff name"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="email">Email *</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  placeholder="staff@example.com"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="phone">Phone *</Label>
+                <Input
+                  id="phone"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  placeholder="+91 1234567890"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="role">Role *</Label>
+                <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value })}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Security Guard">Security Guard</SelectItem>
+                    <SelectItem value="Parking Attendant">Parking Attendant</SelectItem>
+                    <SelectItem value="Supervisor">Supervisor</SelectItem>
+                    <SelectItem value="Maintenance">Maintenance</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="shift">Shift Timing</Label>
+                <Input
+                  id="shift"
+                  value={formData.shift_timing}
+                  onChange={(e) => setFormData({ ...formData, shift_timing: e.target.value })}
+                  placeholder="e.g., 9:00 AM - 5:00 PM"
+                />
+              </div>
+            </div>
+            
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleAddStaff}>
+                Add Staff
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </CardHeader>
       <CardContent>
         <Table>

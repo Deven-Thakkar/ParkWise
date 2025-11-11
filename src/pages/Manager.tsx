@@ -207,7 +207,7 @@ export default function Manager() {
           </TabsList>
 
           <TabsContent value="bookings">
-            <BookingsTab />
+            <BookingsTab centreId={centreId} readOnly={true} />
           </TabsContent>
 
           <TabsContent value="staff">

@@ -22,9 +22,10 @@ interface Booking {
 
 interface BookingsTabProps {
   centreId?: string;
+  readOnly?: boolean;
 }
 
-export default function BookingsTab({ centreId }: BookingsTabProps) {
+export default function BookingsTab({ centreId, readOnly = false }: BookingsTabProps) {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -185,7 +186,7 @@ const updateBookingStatus = async (bookingId: string, newStatus: string) => {
               <TableHead>End Time</TableHead>
               <TableHead>Duration</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Actions</TableHead>
+              {!readOnly && <TableHead>Actions</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -209,22 +210,24 @@ const updateBookingStatus = async (bookingId: string, newStatus: string) => {
                 <TableCell>
                   <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
                 </TableCell>
-                <TableCell>
-                  <Select
-                    value={booking.status}
-                    onValueChange={(value) => updateBookingStatus(booking.id, value)}
-                  >
-                    <SelectTrigger className="w-[120px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="completed">Completed</SelectItem>
-                      <SelectItem value="cancelled">Cancelled</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </TableCell>
+                {!readOnly && (
+                  <TableCell>
+                    <Select
+                      value={booking.status}
+                      onValueChange={(value) => updateBookingStatus(booking.id, value)}
+                    >
+                      <SelectTrigger className="w-[120px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="pending">Pending</SelectItem>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="completed">Completed</SelectItem>
+                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
