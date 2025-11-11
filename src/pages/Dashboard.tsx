@@ -115,6 +115,33 @@ export default function Dashboard() {
     }
   };
 
+  // Set up real-time subscriptions for booking updates
+  useEffect(() => {
+    if (!profile?.id) return;
+
+    const channel = supabase
+      .channel('user-bookings-updates')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'bookings',
+          filter: `user_id=eq.${profile.id}`
+        },
+        (payload) => {
+          console.log('Booking changed:', payload);
+          // Refetch dashboard data when user's bookings change
+          fetchDashboardData();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [profile?.id]);
+
   const handleLogout = async () => {
     await signOut();
     toast.success("Logged out successfully");
