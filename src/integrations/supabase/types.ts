@@ -653,6 +653,7 @@ export type Database = {
     Functions: {
       get_attendant_centre_id: { Args: { _user_id: string }; Returns: string }
       get_manager_centre_id: { Args: { _user_id: string }; Returns: string }
+      get_random_attendant: { Args: never; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

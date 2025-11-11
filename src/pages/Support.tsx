@@ -76,17 +76,26 @@ export default function Support() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { error } = await supabase.from("customer_support").insert({
-        user_id: user.id,
-        subject: formData.subject,
-        description: formData.description,
-        category: formData.category,
-        priority: formData.priority,
-      });
+      const { data, error } = await supabase
+        .from("customer_support")
+        .insert({
+          user_id: user.id,
+          subject: formData.subject,
+          description: formData.description,
+          category: formData.category,
+          priority: formData.priority,
+        })
+        .select('assigned_to')
+        .single();
 
       if (error) throw error;
 
-      toast.success("Support ticket created successfully");
+      if (data?.assigned_to) {
+        toast.success("Support ticket created and assigned to an attendant");
+      } else {
+        toast.success("Support ticket created (no attendants available for assignment)");
+      }
+      
       setFormData({ subject: "", description: "", category: "query", priority: "medium" });
       setShowForm(false);
       fetchTickets();

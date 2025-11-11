@@ -9,6 +9,7 @@ import { Building2, Calendar, Car, CheckCircle, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
 import BookingsTab from "@/components/admin/BookingsTab";
+import AttendantSupportTab from "@/components/admin/AttendantSupportTab";
 
 interface AttendantStats {
   centreName: string;
@@ -273,10 +274,15 @@ export default function Attendant() {
         <Tabs defaultValue="bookings" className="space-y-4">
           <TabsList>
             <TabsTrigger value="bookings">Manage Bookings</TabsTrigger>
+            <TabsTrigger value="support">Support Tickets</TabsTrigger>
           </TabsList>
 
           <TabsContent value="bookings">
             <BookingsTab centreId={centreId} />
+          </TabsContent>
+
+          <TabsContent value="support">
+            <AttendantSupportTab />
           </TabsContent>
         </Tabs>
       </main>
