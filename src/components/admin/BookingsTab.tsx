@@ -29,6 +29,27 @@ export default function BookingsTab({ centreId }: BookingsTabProps) {
 
   useEffect(() => {
     fetchBookings();
+
+    // Set up real-time subscription for bookings
+    const channel = supabase
+      .channel('bookings-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'bookings'
+        },
+        (payload) => {
+          console.log('Booking changed:', payload);
+          fetchBookings();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [centreId]);
 
   const fetchBookings = async () => {
