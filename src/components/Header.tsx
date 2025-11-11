@@ -20,7 +20,7 @@ export default function Header() {
   const navLinks = [
     { label: "Features", path: "/#features" },
     { label: "Find Parking", path: "/find-parking" },
-    { label: "Support", path: "/support" },
+    ...(hasRole('attendant') ? [] : [{ label: "Support", path: "/support" }]),
   ];
 
   return (
@@ -83,18 +83,6 @@ export default function Header() {
                   </Button>
                 )}
                 
-                {hasRole('attendant') && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate("/attendant")}
-                    className="gap-2"
-                  >
-                    <Shield className="h-4 w-4" />
-                    Attendant
-                  </Button>
-                )}
-                
                 <Button
                   variant="outline"
                   size="sm"
@@ -105,15 +93,17 @@ export default function Header() {
                   Dashboard
                 </Button>
                 
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => navigate("/support")}
-                  className="gap-2"
-                >
-                  <Headphones className="h-4 w-4" />
-                  Support
-                </Button>
+                {!hasRole('attendant') && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => navigate("/support")}
+                    className="gap-2"
+                  >
+                    <Headphones className="h-4 w-4" />
+                    Support
+                  </Button>
+                )}
                 
                 <Button
                   variant="ghost"
@@ -209,21 +199,6 @@ export default function Header() {
                       </Button>
                     )}
                     
-                    {hasRole('attendant') && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          navigate("/attendant");
-                          setMobileMenuOpen(false);
-                        }}
-                        className="w-full gap-2 justify-start"
-                      >
-                        <Shield className="h-4 w-4" />
-                        Attendant
-                      </Button>
-                    )}
-                    
                     <Button
                       variant="outline"
                       size="sm"
@@ -237,18 +212,20 @@ export default function Header() {
                       Dashboard
                     </Button>
                     
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        navigate("/support");
-                        setMobileMenuOpen(false);
-                      }}
-                      className="w-full gap-2 justify-start"
-                    >
-                      <Headphones className="h-4 w-4" />
-                      Support
-                    </Button>
+                    {!hasRole('attendant') && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          navigate("/support");
+                          setMobileMenuOpen(false);
+                        }}
+                        className="w-full gap-2 justify-start"
+                      >
+                        <Headphones className="h-4 w-4" />
+                        Support
+                      </Button>
+                    )}
                     
                     <Button
                       variant="ghost"
