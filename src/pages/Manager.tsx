@@ -33,48 +33,89 @@ export default function Manager() {
     activeBookings: 0,
     todayRevenue: 0,
   });
+  const [initialized, setInitialized] = useState(false); // ✅ add this
+
 
   useEffect(() => {
-    if (!authLoading) {
-      checkManagerStatus();
-    }
-  }, [isAuthenticated, hasRole, authLoading]);
+  if (authLoading || initialized) return;
 
-  const checkManagerStatus = async () => {
+  if (!isAuthenticated) {
+    navigate("/auth");
+    return;
+  }
+
+  if (!hasRole("manager")) {
+    toast.error("Access denied. Manager privileges required.");
+    navigate("/dashboard");
+    return;
+  }
+
+  const init = async () => {
     try {
-      if (!isAuthenticated) {
-        navigate("/auth");
-        return;
-      }
-
-      if (!hasRole('manager')) {
-        toast.error("Access denied. Manager privileges required.");
-        navigate("/dashboard");
-        return;
-      }
-
-      // Get manager's assigned centre
-      const { data: managerData, error: managerError } = await supabase
-        .from("parking_centre_managers")
-        .select("centre_id, parking_centres(name)")
-        .eq("user_id", user?.id)
-        .single();
-
-      if (managerError || !managerData) {
-        toast.error("No parking centre assigned to your account");
-        navigate("/dashboard");
-        return;
-      }
-
-      setCentreId(managerData.centre_id);
+      await checkManagerStatus();
+    } catch (e) {
+      console.error("Initialization error:", e);
       setStatsLoading(false);
-      fetchStats(managerData.centre_id, managerData.parking_centres.name);
-    } catch (error) {
-      console.error("Error checking manager status:", error);
-      navigate("/dashboard");
-      setStatsLoading(false);
+    } finally {
+      setInitialized(true); // ✅ ensures this runs once
     }
   };
+
+  init();
+}, [authLoading, isAuthenticated, hasRole]);
+
+
+
+
+  const checkManagerStatus = async () => {
+  try {
+    if (centreId) return; // ✅ Prevent re-fetch loop
+
+    const { data: managerData, error: managerError } = await supabase
+      .from("parking_centre_managers")
+      .select("centre_id")
+      .eq("user_id", user?.id)
+      .maybeSingle();
+
+    if (managerError) {
+  console.error("❌ Manager fetch error details:", managerError.message || managerError);
+  toast.error(`Error fetching manager data: ${managerError.message}`);
+  setStatsLoading(false);
+  return;
+}
+
+
+    if (!managerData) {
+      console.warn("No centre assigned to this manager yet");
+      toast.info("No parking centre assigned to your account");
+      setStatsLoading(false);
+      return;
+    }
+
+    // ✅ Fetch centre name separately to avoid broken join
+    const { data: centreData, error: centreError } = await supabase
+      .from("parking_centres")
+      .select("name")
+      .eq("id", managerData.centre_id)
+      .maybeSingle();
+
+    if (centreError) {
+      console.error("Error fetching centre name:", centreError);
+    }
+
+    const centreName = centreData?.name || "Unknown Centre";
+
+    setCentreId(managerData.centre_id);
+    await fetchStats(managerData.centre_id, centreName);
+    setStatsLoading(false);
+  } catch (error) {
+    console.error("Error checking manager status:", error);
+    setStatsLoading(false);
+  }
+};
+
+
+
 
   const fetchStats = async (centreId: string, centreName: string) => {
     try {
@@ -96,10 +137,16 @@ export default function Manager() {
 
       // Fetch remaining stats in parallel
       const [staff, bookings, payments] = await Promise.all([
-        supabase.from("staff").select("id", { count: "exact", head: true }).eq("centre_id", centreId),
-        supabase.from("bookings").select("id, status, slot_id, created_at").in("slot_id", slotIds),
-        supabase.from("payments").select("amount, created_at").eq("payment_status", "completed"),
-      ]);
+  supabase.from("staff").select("id", { count: "exact", head: true }).eq("centre_id", centreId),
+  supabase.from("bookings").select("id, status, slot_id, created_at").in("slot_id", slotIds),
+  supabase.from("payments").select("amount, created_at").eq("payment_status", "completed"),
+]);
+
+if (staff.error) {
+  console.error("❌ Staff fetch error:", staff.error.message);
+  toast.error(`Failed to load staff: ${staff.error.message}`);
+}
+
 
       const availableSlots = slotsData?.filter(s => s.status === "available").length || 0;
       const activeBookings = bookings.data?.filter(b => b.status === "active").length || 0;
@@ -136,7 +183,16 @@ export default function Manager() {
     );
   }
 
-  if (!isAuthenticated || !hasRole('manager') || !centreId) return null;
+  if (!isAuthenticated || !hasRole("manager")) return null;
+
+if (!centreId && !statsLoading) {
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center">
+      <p className="text-muted-foreground">No parking centre assigned to your account</p>
+    </div>
+  );
+}
+
 
   return (
     <div className="min-h-screen bg-background">

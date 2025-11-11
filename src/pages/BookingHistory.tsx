@@ -1,3 +1,4 @@
+import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase as rawSupabase } from "@/integrations/supabase/client";
@@ -42,6 +43,7 @@ interface Booking {
 
 export default function BookingHistory() {
   const navigate = useNavigate();
+  const { profile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [filteredBookings, setFilteredBookings] = useState<Booking[]>([]);
@@ -53,49 +55,47 @@ export default function BookingHistory() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<string>("date-desc");
 
+const fetchBookings = async () => {
+  if (!profile?.id) return;
+
+  try {
+    const { data, error } = await supabase
+      .from("bookings")
+      .select(`
+        *,
+        vehicles(vehicle_number, vehicle_type),
+        parking_slots(
+          slot_number,
+          parking_zones(
+            zone_name,
+            floor_number,
+            parking_centres(name, address, city)
+          )
+        ),
+        payments(amount, payment_status),
+        tokens(token_code, qr_data, is_used)
+      `)
+      .eq("user_id", profile?.id)
+ // ✅ only this user's bookings
+      .order("booking_start", { ascending: false });
+
+    if (error) throw error;
+    setBookings(data || []);
+    setFilteredBookings(data || []);
+  } catch (error) {
+    console.error("Error fetching bookings:", error);
+    toast.error("Failed to load booking history");
+  } finally {
+    setLoading(false);
+  }
+};
+
   useEffect(() => {
-    checkAuth();
-  }, []);
-
-  const checkAuth = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      navigate("/auth");
-      return;
-    }
+  if (profile?.id) {
     fetchBookings();
-  };
+  }
+}, [profile]);
 
-  const fetchBookings = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("bookings")
-        .select(`
-          *,
-          vehicles(vehicle_number, vehicle_type),
-          parking_slots(
-            slot_number,
-            parking_zones(
-              zone_name,
-              floor_number,
-              parking_centres(name, address, city)
-            )
-          ),
-          payments(amount, payment_status),
-          tokens(token_code, qr_data, is_used)
-        `)
-        .order("booking_start", { ascending: false });
-
-      if (error) throw error;
-      setBookings(data || []);
-      setFilteredBookings(data || []);
-    } catch (error) {
-      console.error("Error fetching bookings:", error);
-      toast.error("Failed to load booking history");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Apply filters
   useEffect(() => {

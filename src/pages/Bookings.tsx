@@ -158,9 +158,13 @@ const Bookings = () => {
 
   const fetchVehicles = async () => {
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
       const { data, error } = await supabase
         .from("vehicles")
-        .select("*");
+        .select("*")
+        .eq("user_id", user.id);
 
       if (error) throw error;
       setVehicles(data || []);

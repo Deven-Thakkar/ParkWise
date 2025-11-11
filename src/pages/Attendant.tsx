@@ -33,153 +33,109 @@ export default function Attendant() {
     activeBookings: 0,
     todayCheckIns: 0,
   });
+  const [initialized, setInitialized] = useState(false); // ✅ prevents infinite loops
 
   useEffect(() => {
-    if (!authLoading) {
-      checkAttendantStatus();
+    if (authLoading || initialized) return;
+
+    if (!isAuthenticated) {
+      navigate("/auth");
+      return;
     }
-  }, [isAuthenticated, hasRole, authLoading]);
 
-  useEffect(() => {
-    if (!centreId || !stats.centreName) return;
+    if (!hasRole("attendant")) {
+      toast.error("Access denied. Attendant privileges required.");
+      navigate("/dashboard");
+      return;
+    }
 
-    // Set up real-time subscriptions for bookings and parking slots
-    const channel = supabase
-      .channel('attendant-dashboard-updates')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'bookings'
-        },
-        (payload) => {
-          console.log('Booking changed:', payload);
-          // Re-fetch stats when bookings change
-          fetchStats(centreId, stats.centreName);
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'parking_slots'
-        },
-        (payload) => {
-          console.log('Parking slot changed:', payload);
-          // Re-fetch stats when slots change
-          fetchStats(centreId, stats.centreName);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
+    const init = async () => {
+      try {
+        await checkAttendantStatus();
+      } catch (e) {
+        console.error("Initialization error (attendant):", e);
+        setStatsLoading(false);
+      } finally {
+        setInitialized(true); // ✅ run only once
+      }
     };
-  }, [centreId, stats.centreName]);
+
+    init();
+  }, [authLoading, isAuthenticated, hasRole]);
 
   const checkAttendantStatus = async () => {
     try {
-      if (!isAuthenticated) {
-        navigate("/auth");
-        return;
-      }
+      if (centreId) return; // ✅ Prevent re-fetch loop
 
-      if (!hasRole('attendant')) {
-        toast.error("Access denied. Attendant privileges required.");
-        navigate("/dashboard");
-        return;
-      }
-
-      // Get attendant's assigned centre
       const { data: attendantData, error: attendantError } = await supabase
         .from("parking_centre_attendants")
-        .select("centre_id, parking_centres(name)")
+        .select("centre_id")
         .eq("user_id", user?.id)
         .maybeSingle();
 
       if (attendantError) {
-        console.error('Error fetching attendant assignment:', attendantError);
-      }
-
-      if (!attendantData) {
-        // Attempt self-heal: assign attendant via backend function, then retry fetch
-        try {
-          const { data: invokeData, error: invokeError } = await supabase.functions.invoke('assign-attendant-role', {
-            body: { email: user?.email, userId: user?.id },
-          });
-          if (invokeError) {
-            console.error('Failed to invoke assign-attendant-role:', invokeError);
-          } else {
-            console.log('assign-attendant-role response:', invokeData);
-          }
-        } catch (e) {
-          console.error('Error invoking assign-attendant-role:', e);
-        }
-
-        const { data: retryData } = await supabase
-          .from("parking_centre_attendants")
-          .select("centre_id, parking_centres(name)")
-          .eq("user_id", user?.id)
-          .maybeSingle();
-
-        if (!retryData) {
-          toast.error("No parking centre assigned to your account");
-          navigate("/dashboard");
-          return;
-        }
-
-        setCentreId(retryData.centre_id);
+        console.error("❌ Attendant fetch error:", attendantError.message);
+        toast.error(`Error fetching attendant data: ${attendantError.message}`);
         setStatsLoading(false);
-        fetchStats(retryData.centre_id, retryData.parking_centres.name);
         return;
       }
 
+      if (!attendantData) {
+        console.warn("No centre assigned to this attendant yet");
+        toast.info("No parking centre assigned to your account");
+        setStatsLoading(false);
+        return;
+      }
+
+      // ✅ Fetch centre name separately
+      const { data: centreData, error: centreError } = await supabase
+        .from("parking_centres")
+        .select("name")
+        .eq("id", attendantData.centre_id)
+        .maybeSingle();
+
+      if (centreError) console.error("Error fetching centre name:", centreError);
+
+      const centreName = centreData?.name || "Unknown Centre";
+
       setCentreId(attendantData.centre_id);
+      await fetchStats(attendantData.centre_id, centreName);
       setStatsLoading(false);
-      fetchStats(attendantData.centre_id, attendantData.parking_centres.name);
     } catch (error) {
       console.error("Error checking attendant status:", error);
-      navigate("/dashboard");
       setStatsLoading(false);
     }
   };
 
   const fetchStats = async (centreId: string, centreName: string) => {
     try {
-      // Get parking zones for this centre
       const { data: zones } = await supabase
         .from("parking_zones")
         .select("id")
         .eq("centre_id", centreId);
 
-      const zoneIds = zones?.map(z => z.id) || [];
+      const zoneIds = zones?.map((z) => z.id) || [];
 
-      // Fetch slots
       const { data: slotsData, count: slotsCount } = await supabase
         .from("parking_slots")
         .select("id, status", { count: "exact" })
         .in("zone_id", zoneIds);
 
-      const slotIds = slotsData?.map(s => s.id) || [];
+      const slotIds = slotsData?.map((s) => s.id) || [];
 
-      // Fetch bookings
       const { data: bookings } = await supabase
         .from("bookings")
         .select("id, status, created_at, actual_start")
         .in("slot_id", slotIds);
 
-      const availableSlots = slotsData?.filter(s => s.status === "available").length || 0;
-      const occupiedSlots = slotsData?.filter(s => s.status === "occupied").length || 0;
-      const activeBookings = bookings?.filter(b => b.status === "active").length || 0;
-      
-      // Calculate today's check-ins
+      const availableSlots = slotsData?.filter((s) => s.status === "available").length || 0;
+      const occupiedSlots = slotsData?.filter((s) => s.status === "occupied").length || 0;
+      const activeBookings = bookings?.filter((b) => b.status === "active").length || 0;
+
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const todayCheckIns = bookings?.filter(b => 
-        b.actual_start && new Date(b.actual_start) >= today
-      ).length || 0;
+      const todayCheckIns =
+        bookings?.filter((b) => b.actual_start && new Date(b.actual_start) >= today).length || 0;
 
       setStats({
         centreName,
@@ -206,7 +162,15 @@ export default function Attendant() {
     );
   }
 
-  if (!isAuthenticated || !hasRole('attendant') || !centreId) return null;
+  if (!isAuthenticated || !hasRole("attendant")) return null;
+
+  if (!centreId && !statsLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <p className="text-muted-foreground">No parking centre assigned to your account</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">

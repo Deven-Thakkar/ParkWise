@@ -55,23 +55,30 @@ const Vehicles = () => {
     }
   };
 
-  const fetchVehicles = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("vehicles")
-        .select("*")
-        .eq("user_id", profile?.id)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      setVehicles(data || []);
-    } catch (error: any) {
-      toast.error("Error loading vehicles");
-      console.error("Error:", error);
-    } finally {
-      setLoading(false);
+const fetchVehicles = async () => {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      navigate("/auth");
+      return;
     }
-  };
+
+    const { data, error } = await supabase
+      .from("vehicles")
+      .select("*")
+      .eq("user_id", session.user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+    setVehicles(data || []);
+  } catch (error: any) {
+    toast.error("Error loading vehicles");
+    console.error("Error:", error);
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
