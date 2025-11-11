@@ -30,6 +30,7 @@ export default function StaffTab() {
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [centreId, setCentreId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -39,6 +40,22 @@ export default function StaffTab() {
     role: "Security Guard",
     shift_timing: ""
   });
+
+  const validate = () => {
+    if (!formData.name?.trim()) return "Name is required";
+    if (!formData.email?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) return "Valid email is required";
+    if (!formData.phone?.trim() || formData.phone.replace(/\D/g, '').length < 10) return "Valid phone is required";
+    if (!formData.role?.trim()) return "Role is required";
+    return null;
+  };
+
+  const getReadableError = (err: any) => {
+    const msg = (err?.message || err?.hint || err?.details || "").toString();
+    const lower = msg.toLowerCase();
+    if (lower.includes("row-level security")) return "You do not have permission to add staff for this centre.";
+    if (lower.includes("duplicate") || lower.includes("unique")) return "A staff member with this email or phone may already exist.";
+    return msg || "Failed to add staff";
+  };
 
   useEffect(() => {
     fetchManagerCentre();
@@ -56,7 +73,10 @@ export default function StaffTab() {
       
       if (managerData) {
         setCentreId(managerData.centre_id);
+        console.log("[StaffTab] Manager centre id:", managerData.centre_id);
         fetchStaff(managerData.centre_id);
+      } else {
+        console.warn("[StaffTab] No centre assigned to manager");
       }
     } catch (error) {
       console.error("Error fetching manager centre:", error);
@@ -78,6 +98,7 @@ export default function StaffTab() {
       const { data, error } = await query;
 
       if (error) throw error;
+      console.log("[StaffTab] Fetched staff count:", data?.length || 0);
       setStaff(data || []);
     } catch (error) {
       console.error("Error fetching staff:", error);
@@ -93,22 +114,28 @@ export default function StaffTab() {
       return;
     }
 
-    if (!formData.name || !formData.email || !formData.phone || !formData.role) {
-      toast.error("Please fill in all required fields");
+    const validationError = validate();
+    if (validationError) {
+      toast.error(validationError);
       return;
     }
 
     try {
+      setIsSubmitting(true);
+      console.log("[StaffTab] Adding staff", { ...formData, centre_id: centreId });
       const { error } = await supabase.from("staff").insert({
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        role: formData.role,
-        shift_timing: formData.shift_timing || null,
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        role: formData.role.trim(),
+        shift_timing: formData.shift_timing?.trim() || null,
         centre_id: centreId
       }, { returning: 'minimal' });
 
-      if (error) throw error;
+      if (error) {
+        console.error("[StaffTab] Insert error", error);
+        throw error;
+      }
 
       toast.success("Staff member added successfully");
       setIsDialogOpen(false);
@@ -119,10 +146,13 @@ export default function StaffTab() {
         role: "Security Guard",
         shift_timing: ""
       });
-      fetchStaff(centreId);
-    } catch (error) {
-      console.error("Error adding staff:", error);
-      toast.error("Failed to add staff member");
+      await fetchStaff(centreId);
+    } catch (error: any) {
+      const message = getReadableError(error);
+      console.error("[StaffTab] Failed to add staff:", { error, centreId, formData });
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -209,14 +239,14 @@ export default function StaffTab() {
                   />
                 </div>
               </div>
-              
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button onClick={handleAddStaff}>
-                  Add Staff
-                </Button>
+            
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={isSubmitting}>
+                Cancel
+              </Button>
+              <Button onClick={handleAddStaff} disabled={isSubmitting}>
+                {isSubmitting ? "Adding..." : "Add Staff"}
+              </Button>
               </div>
             </DialogContent>
           </Dialog>
