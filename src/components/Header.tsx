@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "./ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { ThemeToggle } from "./ThemeToggle";
-import { Menu, X, LogOut, Shield, LayoutDashboard } from "lucide-react";
+import { Menu, X, LogOut, Shield, LayoutDashboard, Headphones } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -20,6 +20,7 @@ export default function Header() {
   const navLinks = [
     { label: "Features", path: "/#features" },
     { label: "Find Parking", path: "/find-parking" },
+    { label: "Support", path: "/support" },
   ];
 
   return (
@@ -102,6 +103,16 @@ export default function Header() {
                 >
                   <LayoutDashboard className="h-4 w-4" />
                   Dashboard
+                </Button>
+                
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => navigate("/support")}
+                  className="gap-2"
+                >
+                  <Headphones className="h-4 w-4" />
+                  Support
                 </Button>
                 
                 <Button
@@ -224,6 +235,19 @@ export default function Header() {
                     >
                       <LayoutDashboard className="h-4 w-4" />
                       Dashboard
+                    </Button>
+                    
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        navigate("/support");
+                        setMobileMenuOpen(false);
+                      }}
+                      className="w-full gap-2 justify-start"
+                    >
+                      <Headphones className="h-4 w-4" />
+                      Support
                     </Button>
                     
                     <Button
