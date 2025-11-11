@@ -40,13 +40,7 @@ export default function Attendant() {
   }, [isAuthenticated, hasRole, authLoading]);
 
   useEffect(() => {
-    if (!centreId) return;
-
-    // Fetch initial stats
-    const centreName = stats.centreName;
-    if (centreName) {
-      fetchStats(centreId, centreName);
-    }
+    if (!centreId || !stats.centreName) return;
 
     // Set up real-time subscriptions for bookings and parking slots
     const channel = supabase
@@ -61,10 +55,7 @@ export default function Attendant() {
         (payload) => {
           console.log('Booking changed:', payload);
           // Re-fetch stats when bookings change
-          const currentCentreName = stats.centreName;
-          if (currentCentreName) {
-            fetchStats(centreId, currentCentreName);
-          }
+          fetchStats(centreId, stats.centreName);
         }
       )
       .on(
@@ -77,10 +68,7 @@ export default function Attendant() {
         (payload) => {
           console.log('Parking slot changed:', payload);
           // Re-fetch stats when slots change
-          const currentCentreName = stats.centreName;
-          if (currentCentreName) {
-            fetchStats(centreId, currentCentreName);
-          }
+          fetchStats(centreId, stats.centreName);
         }
       )
       .subscribe();
@@ -88,7 +76,7 @@ export default function Attendant() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [centreId]);
+  }, [centreId, stats.centreName]);
 
   const checkAttendantStatus = async () => {
     try {
