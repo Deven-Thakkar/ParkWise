@@ -30,7 +30,7 @@ export default function Support() {
   const [formData, setFormData] = useState({
     subject: "",
     description: "",
-    category: "general",
+    category: "query",
     priority: "medium",
   });
 
@@ -87,7 +87,7 @@ export default function Support() {
       if (error) throw error;
 
       toast.success("Support ticket created successfully");
-      setFormData({ subject: "", description: "", category: "general", priority: "medium" });
+      setFormData({ subject: "", description: "", category: "query", priority: "medium" });
       setShowForm(false);
       fetchTickets();
     } catch (error) {
@@ -166,11 +166,10 @@ export default function Support() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="general">General Inquiry</SelectItem>
-                        <SelectItem value="booking">Booking Issue</SelectItem>
-                        <SelectItem value="payment">Payment Issue</SelectItem>
+                        <SelectItem value="query">General Query</SelectItem>
+                        <SelectItem value="complaint">Complaint</SelectItem>
+                        <SelectItem value="feedback">Feedback</SelectItem>
                         <SelectItem value="technical">Technical Issue</SelectItem>
-                        <SelectItem value="account">Account Issue</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
